@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>CS-Lite | 轻量化竞技射击</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <!-- 主菜单界面 -->
+  <div id="menu-screen" class="screen active">
+    <div class="menu-container">
+      <h1 class="game-title">CS<span>-LITE</span></h1>
+      <p class="game-subtitle">轻量化团队竞技射击</p>
+      <div class="menu-buttons">
+        <input type="text" id="player-name" placeholder="输入你的昵称" maxlength="12" value="">
+        <button id="btn-create" class="menu-btn primary">创建房间</button>
+        <div class="join-row">
+          <input type="text" id="room-code" placeholder="输入6位房间号" maxlength="6">
+          <button id="btn-join" class="menu-btn">加入房间</button>
+        </div>
+        <button id="btn-help" class="menu-btn secondary">操作说明</button>
+      </div>
+
+      <!-- 房间列表（自动刷新） -->
+      <div class="room-list-section">
+        <div class="room-list-header">
+          <span>当前房间</span>
+          <span id="room-refresh-hint" class="refresh-hint">自动刷新中</span>
+        </div>
+        <div id="room-list" class="room-list">
+          <div class="room-empty">暂无房间，点击“创建房间”开始</div>
+        </div>
+      </div>
+
+      <div id="menu-error" class="error-msg"></div>
+    </div>
+  </div>
+
+  <!-- 操作说明弹窗 -->
+  <div id="help-modal" class="modal hidden">
+    <div class="modal-content">
+      <h2>操作说明</h2>
+      <div class="help-grid">
+        <div class="help-item"><kbd>W A S D</kbd><span>移动</span></div>
+        <div class="help-item"><kbd>鼠标</kbd><span>视角转向</span></div>
+        <div class="help-item"><kbd>左键</kbd><span>射击</span></div>
+        <div class="help-item"><kbd>右键</kbd><span>狙击镜 3x→6x→关</span></div>
+        <div class="help-item"><kbd>Shift</kbd><span>加速奔跑</span></div>
+        <div class="help-item"><kbd>空格</kbd><span>跳跃</span></div>
+        <div class="help-item"><kbd>1 / 2 / 3</kbd><span>切换武器</span></div>
+        <div class="help-item"><kbd>4 / 5</kbd><span>投掷手雷 / 闪光弹</span></div>
+        <div class="help-item"><kbd>R</kbd><span>换弹</span></div>
+      </div>
+      <h3>武器说明</h3>
+      <div class="help-weapons">
+        <p><strong>[1] 突击步枪</strong> - 30发弹匣，中等伤害，全自动射击</p>
+        <p><strong>[2] 手枪</strong> - 12发弹匣，低伤害，快速切换</p>
+        <p><strong>[3] 狙击步枪</strong> - 5发弹匣，高伤害，右键开镜（3x/6x），发射间隔1秒</p>
+        <p><strong>[4] 高爆手雷</strong> - 范围爆炸伤害，中心90伤害随距离衰减</p>
+        <p><strong>[5] 闪光弹</strong> - 致盲面向爆点的玩家，距离越近效果越强</p>
+      </div>
+      <h3>规则</h3>
+      <p>团队死斗模式：红蓝两队对抗，先达到50击杀的队伍获胜。<br>
+         爆头伤害×2，死亡后3秒复活，出生3秒无敌保护。</p>
+      <button id="btn-close-help" class="menu-btn">关闭</button>
+    </div>
+  </div>
+
+  <!-- 游戏画面容器 -->
+  <div id="game-screen" class="screen hidden">
+    <canvas id="game-canvas"></canvas>
+
+    <!-- 狙击镜過罩层 -->
+    <div id="scope-overlay" class="hidden">
+      <div class="scope-circle"></div>
+      <div class="scope-cross-h"></div>
+      <div class="scope-cross-v"></div>
+      <div class="scope-mil" id="scope-mil">×4.0</div>
+    </div>
+
+    <!-- 闪光弹白屏過罩层 -->
+    <div id="flash-overlay" class="hidden"></div>
+
+    <!-- HUD 覆盖层 -->
+    <div id="hud" class="hidden">
+      <!-- 准星 -->
+      <div id="crosshair">
+        <div class="cross-h"></div>
+        <div class="cross-v"></div>
+      </div>
+
+      <!-- 顶部比分 -->
+      <div id="scoreboard-top">
+        <span class="team-score red" id="hud-red-score">0</span>
+        <span class="score-divider">:</span>
+        <span class="team-score blue" id="hud-blue-score">0</span>
+      </div>
+
+      <!-- 左下：血量 -->
+      <div id="hud-hp">
+        <div class="hp-icon">+</div>
+        <span id="hp-value">100</span>
+      </div>
+
+      <!-- 右下：武器与弹药 -->
+      <div id="hud-weapon">
+        <span id="weapon-name">突击步枪</span>
+        <span id="ammo-count">30 / 30</span>
+      </div>
+
+      <!-- 右下：投掷物数量（4=手雷 5=闪光） -->
+      <div id="grenade-count"></div>
+
+      <!-- 右侧：击杀信息 -->
+      <div id="kill-feed"></div>
+
+      <!-- 换弹提示 -->
+      <div id="reload-indicator" class="hidden">换弹中...</div>
+
+      <!-- 死亡提示 -->
+      <div id="death-overlay" class="hidden">
+        <p>你已阵亡</p>
+        <span id="respawn-timer">3</span>
+      </div>
+
+      <!-- 命中反馈 -->
+      <div id="hit-marker" class="hidden">✕</div>
+
+      <!-- 击杀弹窗 -->
+      <div id="kill-popup" class="hidden"></div>
+
+      <!-- 无敌保护提示 -->
+      <div id="spawn-protect" class="hidden">出生保护中...</div>
+    </div>
+  </div>
+
+  <!-- 选边界面 -->
+  <div id="team-screen" class="screen hidden">
+    <div class="team-select-container">
+      <h2 class="team-select-title">选择阵营</h2>
+      <div class="team-cards">
+        <button id="btn-team-red" class="team-card red">
+          <div class="team-icon">▲</div>
+          <span class="team-label">红队</span>
+          <span class="team-desc">进攻方 · 左下出生点</span>
+        </button>
+        <button id="btn-team-blue" class="team-card blue">
+          <div class="team-icon">●</div>
+          <span class="team-label">蓝队</span>
+          <span class="team-desc">防守方 · 右上出生点</span>
+        </button>
+      </div>
+      <p class="team-hint">选择后立即进入战斗</p>
+    </div>
+  </div>
+
+  <!-- 结算界面 -->
+  <div id="result-screen" class="screen hidden">
+    <div class="result-container">
+      <h1 id="result-title">胜利！</h1>
+      <div class="result-scores">
+        <span class="score-red">红队: <b id="result-red">0</b></span>
+        <span class="score-blue">蓝队: <b id="result-blue">0</b></span>
+      </div>
+      <div id="result-mvp" class="result-mvp"></div>
+      <div class="result-buttons">
+        <button id="btn-back-lobby" class="menu-btn primary">返回大厅</button>
+        <button id="btn-exit" class="menu-btn">退出游戏</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 依赖库 -->
+  <script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/socket.io-client@4.7.4/dist/socket.io.min.js"></script>
+
+  <!-- 游戏模块 -->
+  <script src="js/config.js"></script>
+  <script src="js/utils.js"></script>
+  <script src="js/audio.js"></script>
+  <script src="js/network.js"></script>
+  <script src="js/map.js"></script>
+  <script src="js/weapons.js"></script>
+  <script src="js/player.js"></script>
+  <script src="js/remote-players.js"></script>
+  <script src="js/grenades.js"></script>
+  <script src="js/hud.js"></script>
+  <script src="js/menu.js"></script>
+  <script src="js/game.js"></script>
+  <script src="js/main.js"></script>
+</body>
+</html>

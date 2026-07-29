@@ -1,0 +1,15 @@
+# Render 部署配置 - CS-Lite 后端（Socket.io 实时服务器）
+# Vercel 不支持 WebSocket，多人联机后端需部署在支持长连接的平台（Render 免费档即可）
+# 使用方式：在 Render 选择 "New > Blueprint"，关联本仓库即可自动部署
+services:
+  - type: web
+    name: cs-lite-server
+    env: node
+    plan: free
+    region: singapore
+    buildCommand: npm install --omit=dev
+    startCommand: node server/server.js
+    healthCheckPath: /
+    envVars:
+      - key: NODE_ENV
+        value: production

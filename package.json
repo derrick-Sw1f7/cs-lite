@@ -1,0 +1,18 @@
+{
+  "name": "cs-lite",
+  "version": "1.0.0",
+  "description": "轻量化类CSGO第一人称射击联机游戏 - Three.js + Socket.io",
+  "main": "server/server.js",
+  "scripts": {
+    "start": "node server/server.js",
+    "dev": "node server/server.js --dev"
+  },
+  "dependencies": {
+    "express": "^4.18.2",
+    "socket.io": "^4.7.4"
+  },
+  "engines": {
+    "node": ">=16.0.0"
+  },
+  "license": "MIT"
+}
